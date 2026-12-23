@@ -11,7 +11,7 @@
 #   test          — terraform test (depends on init)
 #   docs          — regenerate README.md via terraform-docs
 #   security-scan — run ASH CLI (requires Docker)
-#   build         — placeholder for modules with application code
+#   build         — package the Lambda functions into lambda/*/site-packages
 #   clean         — remove generated files
 #   all           — fmt, validate, lint, docs (default)
 #
@@ -149,12 +149,18 @@ security-scan:
 	@echo "Running ASH CLI security scan (requires Docker)..."
 	ash --source-dir . --output-dir /tmp/ash-output
 
-# Placeholder: modules with application code (e.g., Lambda functions) should
-# implement build logic here and in subdirectory Makefiles.
+# Lambda packaging: each lambda/<function>/Makefile copies its code and pip-installs its
+# requirements into lambda/<function>/site-packages, which archive_file zips. The module runs
+# `make build` itself during apply (terraform_data.bootstrap in lambda.tf), so callers need
+# make, python3 and pip3 where they run Terraform.
+LAMBDA_DIRS := $(wildcard lambda/*/.)
+
 build:
-	@echo "No build step configured. See README for details on enabling build steps."
+	@for dir in $(LAMBDA_DIRS); do $(MAKE) -C $$dir build || exit 1; done
 
 clean:
+	@for dir in $(LAMBDA_DIRS); do $(MAKE) -C $$dir clean || exit 1; done
+	rm -f ./lambda/*.zip
 	rm -rf .terraform
 	rm -f .terraform.lock.hcl
 	rm -f tests/terraform.auto.tfvars
