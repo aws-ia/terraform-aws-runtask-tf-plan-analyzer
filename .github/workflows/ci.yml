@@ -1,0 +1,77 @@
+name: CI
+on:
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pull-requests: write
+  id-token: write
+  statuses: write  # post the "awaiting approval" commit status (see notify-awaiting job)
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Block fork PRs to main
+        if: github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          echo "::error::Fork PRs must target the 'develop' or feature branch, not 'main'. Please change the base branch of this PR."
+          exit 1
+
+      - name: Block non-develop PRs to main
+        if: github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref != 'develop'
+        env:
+          HEAD_REF: ${{ github.head_ref }}  # attacker-controlled branch name: pass via env, never inline
+        run: |
+          echo "::error::PRs to 'main' must originate from the 'develop' branch. Current source: '${HEAD_REF}'. Please merge to 'develop' first, then create a PR from 'develop' to 'main'."
+          exit 1
+
+  # Skipped in the template repo itself: the central workflows run only for governed module repos
+  # (tier=protected), so here the repo gate would fail by design. Repos stamped from this
+  # template have another name, so the condition is always true there. The jobs below need this
+  # one, so they skip with it.
+  static-tests:
+    needs: validate
+    if: github.repository != 'aws-ia/terraform-aws-template'
+    uses: aws-ia/abp-central/.github/workflows/tf-module-static-tests.yml@v1
+    with:
+      terraform-version: "1.17.2"  # Update to match your module's required_version
+      # run-build-step: true  # Uncomment if your module has application code (e.g., Lambda)
+
+  # Surface the pending environment-approval gate as a commit status on the PR,
+  # so reviewers see "awaiting approval" in the checks box instead of a silently
+  # paused run. Runs alongside the (paused) functional-tests job; the central workflow
+  # flips this same status to success once a reviewer approves. Purely informational —
+  # not a required check.
+  notify-awaiting:
+    needs: static-tests
+    if: github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post "awaiting approval" status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api -X POST "/repos/${REPO}/statuses/${SHA}" \
+            -f state=pending \
+            -f context='functional-tests / approval' \
+            -f description='Waiting on maintainer approval of functional-test environment' \
+            -f target_url="${RUN_URL}"
+
+  # Waits for a maintainer's (or admin's) approval in the `functional-test` environment: the
+  # central workflow's job declares it, so the approval can't be dropped here.
+  # It marks "functional-tests / approval" as approved when it starts.
+  functional-tests:
+    needs: static-tests
+    if: github.base_ref == 'main'
+    uses: aws-ia/abp-central/.github/workflows/tf-module-functional-tests.yml@v1
+    with:
+      terraform-version: "1.17.2"  # Update to match your module's required_version
+      # Region the functional tests run in (exported as AWS_REGION to `terraform test`).
+      # Set the ABP_AWS_REGION org/repo Actions variable; falls back to abp-central's default.
+      aws-region: ${{ vars.ABP_AWS_REGION || 'us-east-1' }}
+      # run-build-step: true  # Uncomment if your module has application code (e.g., Lambda)
+    secrets: inherit

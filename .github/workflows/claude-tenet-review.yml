@@ -1,0 +1,42 @@
+name: Claude Tenet Review
+
+# Thin caller for the TENET REVIEWER: the logic lives in abp-central and cannot be modified
+# here. It answers one question, given this module's TENETS.md on
+# the default branch: should this issue or PR be done at all? One comment and one vision:*
+# label, both set by code. Advisory.
+#
+# Triggers:
+#   - an issue is opened (automatic; the reusable workflow skips untrusted authors);
+#   - `/tenet-check` as the first line of a comment, on an issue or a PR (trusted actors);
+#   - `/vision-override <reason>` as the first line of a comment (admin or maintain role).
+# There is deliberately no pull_request trigger: fork PRs are reviewed on demand with
+# `/tenet-check` (pull_request_target is prohibited on this platform).
+
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+
+# The caller is the ceiling for the reusable workflow's GITHUB_TOKEN. Its jobs need OIDC (to
+# Bedrock) and read; every write (the comment and the label) uses the Claude App token.
+permissions:
+  id-token: write   # OIDC -> Bedrock
+  contents: read    # repo gate
+
+jobs:
+  tenet-review:
+    # Not a bot (no self-trigger loops); an opened issue, or a comment that starts with a
+    # tenet command. The reusable workflow parses the command strictly.
+    if: >
+      ( github.event_name == 'issues' && github.event.issue.user.type != 'Bot' ) ||
+      ( github.event_name == 'issue_comment' &&
+        github.event.comment.user.type != 'Bot' &&
+        ( startsWith(github.event.comment.body, '/tenet-check') ||
+          startsWith(github.event.comment.body, '/vision-override') ) )
+    uses: aws-ia/abp-central/.github/workflows/tf-module-ai-tenet-review.yml@v1
+    with:
+      # Bedrock region (must hold the inference profile + Guardrail). Set the
+      # ABP_BEDROCK_REGION org/repo Actions variable; falls back to abp-central's default.
+      aws-region: ${{ vars.ABP_BEDROCK_REGION || 'us-east-1' }}
+    secrets: inherit

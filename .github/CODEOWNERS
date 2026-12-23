@@ -1,0 +1,16 @@
+# CODEOWNERS for ABP v2 Terraform module repos
+# Require platform team approval for security-sensitive paths.
+#
+# CODEOWNERS cannot use variables, so the aws-ia org and team handles below are written out
+# (see AUTHOR_GUIDE.md "The org this template is set up for").
+
+# Suppression configs and helper scripts require internal maintainer approval
+.config/                @aws-ia/aws-ia-abp-v2-internal-contributors
+
+# GitHub workflow files modification require admin approval
+.github/workflows/      @aws-ia/aws-ia-abp-v2-admin
+/.github/CODEOWNERS     @aws-ia/aws-ia-abp-v2-admin
+
+# pre-commit config runs executable hooks (incl. arbitrary `repo: local` entries)
+# in CI — treat it as code execution and require admin approval to change.
+/.pre-commit-config.yaml @aws-ia/aws-ia-abp-v2-admin

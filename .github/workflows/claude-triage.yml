@@ -1,0 +1,35 @@
+name: Claude Issue Triage
+
+# Thin caller for ISSUE TRIAGE — the logic lives in abp-central and
+# cannot be modified here. Read-only: classifies an
+# issue, assesses applicability, and outlines a high-level fix path as a comment.
+#
+# Trigger: `@claude` on an ISSUE (not a PR). The `! github.event.issue.pull_request`
+# clause is what distinguishes this from the PR review caller (claude.yml), which
+# fires only when the comment IS on a PR. So the two never overlap:
+#   - @claude on a PR    → claude.yml            → review
+#   - @claude on an issue → claude-triage.yml    → triage (this file)
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  id-token: write   # OIDC -> Bedrock
+  contents: read    # read module code for context
+  issues: write     # post the triage comment
+
+jobs:
+  triage:
+    # not a bot (avoid self-trigger loops); the comment is on an ISSUE, not a PR;
+    # and contains @claude.
+    if: >
+      github.event.comment.user.type != 'Bot' &&
+      ! github.event.issue.pull_request &&
+      contains(github.event.comment.body, '@claude')
+    uses: aws-ia/abp-central/.github/workflows/tf-module-ai-issue-triage.yml@v1
+    with:
+      # Bedrock region (must hold the inference profile + Guardrail). Set the
+      # ABP_BEDROCK_REGION org/repo Actions variable; falls back to abp-central's default.
+      aws-region: ${{ vars.ABP_BEDROCK_REGION || 'us-east-1' }}
+    secrets: inherit
