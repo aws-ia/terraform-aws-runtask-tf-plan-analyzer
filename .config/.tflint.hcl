@@ -1,15 +1,16 @@
-# https://github.com/terraform-linters/tflint/blob/master/docs/user-guide/module-inspection.md
-# borrowed & modified indefinitely from https://github.com/ksatirli/building-infrastructure-you-can-mostly-trust/blob/main/.tflint.hcl
+# Default tflint configuration for ABP v2 Terraform modules
+# Modules can override by placing a custom .config/.tflint.hcl in their repo
+# Reference: https://github.com/terraform-linters/tflint/blob/master/docs/user-guide/module-inspection.md
 
 plugin "aws" {
   enabled = true
-  version = "0.54.0"
+  version = "0.47.0"
   source  = "github.com/terraform-linters/tflint-ruleset-aws"
 }
 
 config {
-  module = true
-  force  = false
+  call_module_type = "all"
+  force            = false
 }
 
 rule "terraform_required_providers" {

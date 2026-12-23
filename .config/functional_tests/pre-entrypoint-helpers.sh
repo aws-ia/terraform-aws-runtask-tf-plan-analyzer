@@ -1,29 +1,30 @@
 #!/bin/bash
-## NOTE: this script runs at the start of functional test
-## use this to load any configuration before the functional test
-## TIPS: avoid modifying the .project_automation/functional_test/entrypoint.sh
-## migrate any customization you did on entrypoint.sh to this helper script
+# Runs before functional tests (with AWS credentials available).
+# Use this for: SSM parameter fetching, build steps (make all), region overrides.
+# Example: fetch tfvars from SSM and write to tests/terraform.auto.tfvars
+set -euo pipefail
 echo "Executing Pre-Entrypoint Helpers"
 
+# The Lambda packages are built by the module itself during apply (terraform_data.bootstrap
+# runs `make build`), so no build step is needed here.
 
-#********** Project Path *************
-PROJECT_PATH=${BASE_PATH}/project
-PROJECT_TYPE_PATH=${BASE_PATH}/projecttype
-cd ${PROJECT_PATH}
+# Test inputs (HCP Terraform organization and API token for the tfe provider) are kept in
+# SSM Parameter Store as a tfvars document, in us-east-1 in the test account. The resources
+# themselves are deployed in the region set in tests/01_mandatory.tftest.hcl.
+SSM_REGION="us-east-1"
+SSM_PARAMETER="/abp/hcp/functional/terraform-aws-runtask-tf-plan-analyzer/terraform_tests.tfvars"
 
-#********** TFC Env Vars *************
-export AWS_DEFAULT_REGION=us-west-2
-export AWS_REGION=us-west-2
-
-#********** MAKEFILE *************
-echo "Build the lambda function packages"
-make all
-
-#********** Get tfvars from SSM *************
-echo "Get *.tfvars from SSM parameter"
-aws ssm get-parameter \
-  --name "/abp/hcp/functional/terraform-aws-runtask-tf-plan-analyzer/terraform_tests.tfvars" \
+echo "Get tests/terraform.auto.tfvars from SSM parameter ${SSM_PARAMETER} (${SSM_REGION})"
+tfvars=$(aws ssm get-parameter \
+  --name "${SSM_PARAMETER}" \
   --with-decryption \
   --query "Parameter.Value" \
-  --output "text" \
-  --region $AWS_DEFAULT_REGION >> ./tests/terraform.auto.tfvars
+  --output text \
+  --region "${SSM_REGION}")
+
+# Mask every quoted value (the HCP Terraform token among them) before anything can print it.
+while IFS= read -r value; do
+  if [ -n "${value}" ]; then echo "::add-mask::${value}"; fi
+done < <(printf '%s\n' "${tfvars}" | sed -n 's/^[^=]*=[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p')
+
+printf '%s\n' "${tfvars}" > tests/terraform.auto.tfvars

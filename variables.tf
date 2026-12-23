@@ -61,6 +61,7 @@ variable "cloudwatch_log_group_retention" {
   }
 }
 
+# tflint-ignore: terraform_unused_declarations # required input that callers already pass; removing it would break them
 variable "aws_region" {
   description = "The region from which this module will be executed."
   type        = string
