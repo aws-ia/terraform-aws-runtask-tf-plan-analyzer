@@ -2,6 +2,42 @@
 
 ## [Unreleased]
 
+## [v1.2.0]
+
+### Added
+
+- ABP v2 repository layout from `terraform-aws-template`: the `ci.yml` and `publication.yml`
+  workflows, `.github/CODEOWNERS`, `AUTHOR_GUIDE.md`, `.template-version` and the template's
+  TFLint config and entrypoint helpers.
+- `hashicorp/time` in `required_providers` (`>= 0.6.0`); the module already used `time_sleep`.
+
+### Changed
+
+- Removed the ABP v1 automation (`.project_automation/`, `.project_config.yml`,
+  `.copier-answers.yml`, tfsec config, root `CODEOWNERS`).
+- The `Makefile` is now the template's. `make build` packages the Lambda functions, as before;
+  `make all` now runs fmt, validate, lint and docs instead of the Lambda build. The README
+  usage section says `make build`.
+- The aws-ia user agent is on one line in `providers.tf`, at the current version.
+
+### Fixed
+
+- Leaving `run_task_iam_roles` unset (default `null`) no longer fails the plan with
+  `length(null)`.
+
+## [v1.1.0]
+
+### Added
+
+- aws-ia user agent in `provider_meta "aws"` (#36).
+- A second Lambda permission (`lambda:InvokeFunction`) for CloudFront to the function URL, which
+  CloudFront origin access control now requires.
+
+### Changed
+
+- Docs refer to Claude Sonnet 4; Python dependencies updated (`boto3` 1.40.49,
+  `requests` 2.32.5, `markdown_to_json` 2.1.2, `aws-secretsmanager-caching` 1.1.3) (#34, #28).
+
 ## [1.0.0] - 2025-10-03
 
 ### Added
