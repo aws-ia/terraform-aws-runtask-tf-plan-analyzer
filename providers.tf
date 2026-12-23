@@ -14,12 +14,14 @@ terraform {
       source  = "hashicorp/archive"
       version = "~>2.2.0"
     }
+    time = {
+      source  = "hashicorp/time"
+      version = ">= 0.6.0"
+    }
   }
 
   provider_meta "aws" {
-    user_agent = [
-      "AWS/1.0 aws-ia/runtask-tf-plan-analyzer:1.0.0",
-    ]
+    user_agent = ["AWS/1.0 aws-ia/runtask-tf-plan-analyzer:1.2.0"]
   }
 }
 

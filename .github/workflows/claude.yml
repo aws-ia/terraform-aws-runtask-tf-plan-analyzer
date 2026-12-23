@@ -1,0 +1,45 @@
+name: Claude
+
+# Thin caller — the AI review logic lives in abp-central and cannot be modified
+# from this repo. This file is intentionally minimal
+# and byte-identical across module repos so a bot can bump @v1 -> @v2 everywhere.
+#
+# A reusable workflow cannot declare issue_comment triggers itself, so the caller
+# must. This file is protected by the prevent-workflow-edit org ruleset +
+# CODEOWNERS (.github/** requires admin approval).
+#
+# Trigger: a PR conversation comment containing /claude-review or @claude, from someone with
+# write access (enforced by the reusable workflow's auth gate). Not diff-line comments: their
+# OIDC context is `pull_request`, which the AI role doesn't trust (it trusts only the default
+# branch), and Claude answers in the PR conversation either way.
+
+on:
+  issue_comment:
+    types: [created]
+
+# A reusable workflow can never receive more permission than its caller's
+# GITHUB_TOKEN holds — the caller is the ceiling. This repo defaults to
+# read-all, so without this block id-token/pull-requests would be `none` and
+# the call to tf-module-ai-review.yml (which requests id-token: write +
+# pull-requests: write) is rejected at parse time. These must be >= what the
+# reusable workflow declares.
+permissions:
+  id-token: write       # OIDC -> Bedrock
+  contents: read        # advisory only
+  pull-requests: write  # post review comments
+  actions: read         # CI triage — reusable workflow reads check/job logs
+
+jobs:
+  claude:
+    # Only fire on PR comments (issue_comment on a pull request) that contain the trigger phrase.
+    if: >
+      github.event.comment.user.type != 'Bot' &&
+      github.event.issue.pull_request &&
+      ( contains(github.event.comment.body, '/claude-review') ||
+        contains(github.event.comment.body, '@claude') )
+    uses: aws-ia/abp-central/.github/workflows/tf-module-ai-review.yml@v1
+    with:
+      # Bedrock region (must hold the inference profile + Guardrail). Set the
+      # ABP_BEDROCK_REGION org/repo Actions variable; falls back to abp-central's default.
+      aws-region: ${{ vars.ABP_BEDROCK_REGION || 'us-east-1' }}
+    secrets: inherit
