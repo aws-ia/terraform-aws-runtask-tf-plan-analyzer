@@ -9,9 +9,9 @@ echo "Executing Pre-Entrypoint Helpers"
 # runs `make build`), so no build step is needed here.
 
 # Test inputs (HCP Terraform organization and API token for the tfe provider) are kept in
-# SSM Parameter Store as a tfvars document. us-west-2 matches the provider region in
-# tests/01_mandatory.tftest.hcl.
-SSM_REGION="us-west-2"
+# SSM Parameter Store as a tfvars document, in us-east-1 in the test account. The resources
+# themselves are deployed in the region set in tests/01_mandatory.tftest.hcl.
+SSM_REGION="us-east-1"
 SSM_PARAMETER="/abp/hcp/functional/terraform-aws-runtask-tf-plan-analyzer/terraform_tests.tfvars"
 
 echo "Get tests/terraform.auto.tfvars from SSM parameter ${SSM_PARAMETER} (${SSM_REGION})"
